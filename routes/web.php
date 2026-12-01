@@ -50,9 +50,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/transactions', [WebTransactionController::class, 'index'])->name('transactions.index');
     Route::get('/transactions/{transaction:invoice_number}', [WebTransactionController::class, 'show'])->name('transactions.show');
 
-    // Admin Panel (Endpoint: /admin - Tidak ditampilkan di menu sidebar)
+    // Admin Panel (Endpoint: /admin untuk admin & admin_root)
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/', [AdminController::class, 'index'])->name('index');
+        Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+        Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
+        Route::post('/users/{user}/regenerate-key', [AdminController::class, 'regenerateKey'])->name('users.regenerate-key');
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+        Route::post('/products/{product}/toggle', [AdminController::class, 'toggleProduct'])->name('products.toggle');
+        Route::delete('/products/{product}', [AdminController::class, 'destroyProduct'])->name('products.destroy');
+    });
+
+    // Admin Root Panel (Endpoint: /admin-root khusus role admin_root)
+    Route::middleware('admin:admin_root')->prefix('admin-root')->name('admin.root.')->group(function () {
+        Route::get('/', [AdminController::class, 'rootIndex'])->name('index');
+        Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
         Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
         Route::post('/users/{user}/regenerate-key', [AdminController::class, 'regenerateKey'])->name('users.regenerate-key');
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');

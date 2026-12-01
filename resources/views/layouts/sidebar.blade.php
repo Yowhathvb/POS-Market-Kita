@@ -1,6 +1,7 @@
 @php
     $currentUser = Auth::user();
-    $isAdmin = $currentUser && $currentUser->role === 'admin';
+    $isAdminRoot = $currentUser && $currentUser->isAdminRoot();
+    $isAdmin = $currentUser && $currentUser->isAdmin();
 @endphp
 
 <aside class="w-72 h-screen max-h-screen bg-slate-950/95 border-r border-slate-800/80 flex flex-col flex-shrink-0 text-slate-300 sticky top-0 overflow-hidden select-none z-50">
@@ -28,7 +29,7 @@
             <h4 class="text-xs font-bold text-white truncate">{{ $currentUser->nama ?? 'Guest' }}</h4>
             <div class="flex items-center space-x-1.5 mt-0.5">
                 <span class="text-[10px] code-font text-cyan-300 truncate">{{ $currentUser->id_users ?? 'POS-XXXX' }}</span>
-                <span class="px-1.5 py-0.2 rounded text-[9px] font-semibold uppercase tracking-wider {{ $isAdmin ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' }}">
+                <span class="px-1.5 py-0.2 rounded text-[9px] font-semibold uppercase tracking-wider {{ $isAdminRoot ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : ($isAdmin ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30') }}">
                     {{ $currentUser->role ?? 'user' }}
                 </span>
             </div>
@@ -162,6 +163,32 @@
                 </a>
             </div>
         </div>
+
+        <!-- Group 7: Panel Administrator (Sesuai Role) -->
+        @if ($isAdmin)
+        <div>
+            <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administrator</div>
+            <div class="space-y-1">
+                <a href="{{ route('admin.index') }}" class="flex items-center px-3 py-2 rounded-xl transition group {{ request()->routeIs('admin.index') ? 'bg-purple-600 text-white font-semibold shadow-md shadow-purple-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800/70' }}">
+                    <svg class="w-4 h-4 mr-3 {{ request()->routeIs('admin.index') ? 'text-white' : 'text-purple-400 group-hover:text-white' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <span>Admin Merchant</span>
+                    <span class="ml-auto text-[10px] {{ request()->routeIs('admin.index') ? 'text-purple-200' : 'text-slate-400' }} code-font">/admin</span>
+                </a>
+
+                @if ($isAdminRoot)
+                <a href="{{ route('admin.root.index') }}" class="flex items-center px-3 py-2 rounded-xl transition group {{ request()->routeIs('admin.root.*') ? 'bg-amber-600 text-white font-semibold shadow-md shadow-amber-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800/70' }}">
+                    <svg class="w-4 h-4 mr-3 {{ request()->routeIs('admin.root.*') ? 'text-white' : 'text-amber-400 group-hover:text-white' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    <span>Admin Root</span>
+                    <span class="ml-auto text-[10px] {{ request()->routeIs('admin.root.*') ? 'text-amber-200' : 'text-slate-400' }} code-font">ROOT</span>
+                </a>
+                @endif
+            </div>
+        </div>
+        @endif
 
     </nav>
 

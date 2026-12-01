@@ -13,23 +13,42 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AdminController extends Controller
 {
     /**
-     * Tampilkan halaman utama admin panel (Hanya untuk role 'admin').
+     * Tampilkan halaman Admin Merchant (/admin): manajemen user merchant.
      */
     public function index(Request $request): View
     {
+        return $this->renderPanel($request, 'merchant');
+    }
+
+    /**
+     * Tampilkan halaman Admin Root (/admin-root): akses seluruh menu dan manajemen seluruh user termasuk admin.
+     */
+    public function rootIndex(Request $request): View
+    {
+        return $this->renderPanel($request, 'root');
+    }
+
+    /**
+     * Render panel admin sesuai mode ('merchant' atau 'root').
+     */
+    protected function renderPanel(Request $request, string $panelMode): View
+    {
         $activeTab = $request->input('tab', 'users');
+        $isRootPanel = $panelMode === 'root';
 
         // Statistik Keseluruhan Sistem
         $stats = [
-            'total_users' => User::count(),
+            'total_users' => $isRootPanel ? User::count() : User::where('role', 'user')->count(),
+            'total_admin_roots' => User::where('role', 'admin_root')->count(),
             'total_admins' => User::where('role', 'admin')->count(),
-            'total_sellers' => User::where('role', '!=', 'admin')->count(),
+            'total_sellers' => User::where('role', 'user')->count(),
             'total_products' => Product::count(),
             'total_active_products' => Product::where('is_active', true)->count(),
             'total_transactions' => Transaction::count(),
@@ -44,6 +63,11 @@ class AdminController extends Controller
             ->with('wallet')
             ->latest();
 
+        // Pada panel /admin (merchant), tampilkan khusus user merchant (role = 'user')
+        if (!$isRootPanel) {
+            $usersQuery->where('role', 'user');
+        }
+
         if ($searchUser = $request->input('search_user')) {
             $usersQuery->where(function ($q) use ($searchUser) {
                 $q->where('nama', 'like', "%{$searchUser}%")
@@ -55,7 +79,7 @@ class AdminController extends Controller
             });
         }
 
-        if ($roleFilter = $request->input('role_filter')) {
+        if ($isRootPanel && ($roleFilter = $request->input('role_filter'))) {
             $usersQuery->where('role', $roleFilter);
         }
 
@@ -100,8 +124,13 @@ class AdminController extends Controller
         // 5. Data Tab Stores (Semua Toko Website)
         $stores = StoreWebsite::with('user')->latest()->paginate(15, ['*'], 'stores_page')->withQueryString();
 
+        $routePrefix = $isRootPanel ? 'admin.root' : 'admin';
+
         return view('admin.index', compact(
             'activeTab',
+            'panelMode',
+            'isRootPanel',
+            'routePrefix',
             'stats',
             'users',
             'products',
@@ -112,15 +141,79 @@ class AdminController extends Controller
     }
 
     /**
-     * Update data user oleh Admin.
+     * Buat akun user/admin baru (Khusus Admin Root).
+     */
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $actor = Auth::user();
+        if (!$actor || !$actor->isAdminRoot()) {
+            abort(403, 'Hanya Admin Root yang memiliki izin untuk menambahkan akun admin.');
+        }
+
+        $validated = $request->validate([
+            'nama' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'username' => ['required', 'string', 'alpha_dash', 'min:3', 'max:100', 'unique:users,username'],
+            'password' => ['required', 'string', 'min:6'],
+            'role' => ['required', 'string', Rule::in(['user', 'admin'])],
+            'nama_toko' => ['nullable', 'string', 'max:150'],
+            'id_toko' => ['nullable', 'string', 'max:50', 'unique:users,id_toko'],
+        ]);
+
+        $idUsers = AuthHelper::generateUserId();
+        $idToko = !empty($validated['id_toko'])
+            ? strtoupper(trim($validated['id_toko']))
+            : AuthHelper::generateStoreId();
+
+        $namaToko = !empty($validated['nama_toko'])
+            ? trim($validated['nama_toko'])
+            : 'Toko ' . trim($validated['nama']);
+
+        $newUser = User::create([
+            'id_users' => $idUsers,
+            'id_toko' => $idToko,
+            'nama_toko' => $namaToko,
+            'nama' => trim($validated['nama']),
+            'username' => strtolower(trim($validated['username'])),
+            'email' => strtolower(trim($validated['email'])),
+            'password' => $validated['password'],
+            'role' => $validated['role'],
+            'key' => null,
+            'value' => null,
+        ]);
+
+        $newUser->storeWebsites()->create([
+            'uuid' => (string) Str::uuid(),
+            'store_name' => $namaToko,
+            'slug' => Str::slug($namaToko) . '-' . strtolower(substr($idToko, 5)),
+            'is_published' => true,
+            'value' => [
+                'id_toko' => $idToko,
+                'theme' => 'default',
+            ],
+        ]);
+
+        return redirect()->route($this->getPanelRouteName(), ['tab' => 'users'])
+            ->with('success', "Akun {$newUser->role} '{$newUser->nama}' ({$newUser->id_users}) berhasil dibuat.");
+    }
+
+    /**
+     * Update data user oleh Admin / Admin Root.
      */
     public function updateUser(Request $request, User $user): RedirectResponse
     {
+        $actor = Auth::user();
+        $this->authorizeUserManagement($actor, $user, 'mengubah');
+
+        $allowedRoles = ($actor->isAdminRoot() && $user->id === $actor->id)
+            ? ['admin_root']
+            : ['user', 'admin'];
+
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'username' => ['required', 'string', 'max:100', Rule::unique('users')->ignore($user->id)],
-            'role' => ['required', 'string', Rule::in(['user', 'admin'])],
+            'role' => ['required', 'string', Rule::in($allowedRoles)],
             'nama_toko' => ['nullable', 'string', 'max:150'],
             'id_toko' => ['nullable', 'string', 'max:50'],
             'template' => ['nullable', 'string', 'max:100'],
@@ -132,8 +225,8 @@ class AdminController extends Controller
             'email' => $validated['email'],
             'username' => strtolower($validated['username']),
             'role' => $validated['role'],
-            'nama_toko' => $validated['nama_toko'] ?: null,
-            'id_toko' => $validated['id_toko'] ?: null,
+            'nama_toko' => !empty($validated['nama_toko']) ? $validated['nama_toko'] : null,
+            'id_toko' => !empty($validated['id_toko']) ? $validated['id_toko'] : null,
         ];
 
         if (!empty($validated['password'])) {
@@ -146,42 +239,49 @@ class AdminController extends Controller
             $user->setTemplate((string) $request->input('template'));
         }
 
-        return redirect()->route('admin.index', ['tab' => 'users'])
+        return redirect()->route($this->getPanelRouteName(), ['tab' => 'users'])
             ->with('success', "Data pengguna '{$user->nama}' ({$user->id_users}) berhasil diperbarui.");
     }
 
     /**
-     * Regenerate security key user oleh Admin.
+     * Regenerate security key user oleh Admin / Admin Root.
      */
     public function regenerateKey(User $user): RedirectResponse
     {
+        $actor = Auth::user();
+        $this->authorizeUserManagement($actor, $user, 'mengatur ulang security key');
+
         $keyData = AuthHelper::generateLoginKey($user->username);
         $user->key = $keyData['hashed_key'];
         $user->save();
 
-        return redirect()->route('admin.index', ['tab' => 'users'])
+        return redirect()->route($this->getPanelRouteName(), ['tab' => 'users'])
             ->with('success', "Security key untuk user '{$user->username}' berhasil digenerate ulang.");
     }
 
     /**
-     * Hapus user oleh Admin.
+     * Hapus user oleh Admin / Admin Root.
      */
     public function destroyUser(User $user): RedirectResponse
     {
-        if ($user->id === Auth::id()) {
-            return redirect()->route('admin.index', ['tab' => 'users'])
-                ->with('error', 'Anda tidak dapat menghapus akun administrator yang sedang Anda gunakan.');
+        $actor = Auth::user();
+
+        if ($user->id === $actor->id) {
+            return redirect()->route($this->getPanelRouteName(), ['tab' => 'users'])
+                ->with('error', 'Anda tidak dapat menghapus akun yang sedang Anda gunakan.');
         }
+
+        $this->authorizeUserManagement($actor, $user, 'menghapus');
 
         $nama = $user->nama;
         $user->delete();
 
-        return redirect()->route('admin.index', ['tab' => 'users'])
+        return redirect()->route($this->getPanelRouteName(), ['tab' => 'users'])
             ->with('success', "User '{$nama}' berhasil dihapus dari sistem.");
     }
 
     /**
-     * Toggle status aktif/nonaktif produk oleh Admin.
+     * Toggle status aktif/nonaktif produk oleh Admin / Admin Root.
      */
     public function toggleProduct(Product $product): RedirectResponse
     {
@@ -190,19 +290,47 @@ class AdminController extends Controller
 
         $statusStr = $product->is_active ? 'diaktifkan' : 'dinonaktifkan';
 
-        return redirect()->route('admin.index', ['tab' => 'products'])
+        return redirect()->route($this->getPanelRouteName(), ['tab' => 'products'])
             ->with('success', "Produk '{$product->name}' berhasil {$statusStr}.");
     }
 
     /**
-     * Hapus produk oleh Admin.
+     * Hapus produk oleh Admin / Admin Root.
      */
     public function destroyProduct(Product $product): RedirectResponse
     {
         $name = $product->name;
         $product->delete();
 
-        return redirect()->route('admin.index', ['tab' => 'products'])
+        return redirect()->route($this->getPanelRouteName(), ['tab' => 'products'])
             ->with('success', "Produk '{$name}' berhasil dihapus oleh admin.");
+    }
+
+    /**
+     * Validasi otorisasi antar role:
+     * - Admin biasa tidak dapat mengedit/menghapus akun admin_root.
+     * - Admin root tidak dapat mengubah/setting/menghapus akun admin_root lain, namun dapat mengedit & menghapus seluruh user & admin.
+     */
+    protected function authorizeUserManagement(?User $actor, User $target, string $actionLabel): void
+    {
+        if (!$actor) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        if ($actor->role === 'admin' && $target->role === 'admin_root') {
+            abort(403, "Admin tidak memiliki izin untuk {$actionLabel} akun Admin Root.");
+        }
+
+        if ($actor->role === 'admin_root' && $target->role === 'admin_root' && $target->id !== $actor->id) {
+            abort(403, "Admin Root tidak dapat {$actionLabel} pengaturan akun Admin Root lainnya.");
+        }
+    }
+
+    /**
+     * Dapatkan nama route panel yang sedang aktif ('admin.root.index' atau 'admin.index').
+     */
+    protected function getPanelRouteName(): string
+    {
+        return request()->routeIs('admin.root.*') ? 'admin.root.index' : 'admin.index';
     }
 }

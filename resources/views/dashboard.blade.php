@@ -11,7 +11,7 @@
         <div>
             <div class="flex items-center space-x-3 mb-2">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider 
-                    {{ $user->role === 'admin' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' : 'bg-brand-500/20 text-brand-300 border border-brand-500/40' }}">
+                    {{ $user->isAdminRoot() ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : ($user->role === 'admin' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' : 'bg-brand-500/20 text-brand-300 border border-brand-500/40') }}">
                     Role: {{ $user->role }}
                 </span>
                 <span class="text-xs text-slate-400">ID Users: <strong class="code-font text-cyan-300">{{ $user->id_users }}</strong></span>
@@ -247,21 +247,44 @@
                 </div>
             </div>
 
-            <!-- Modul 6: Admin Manage User -->
-            @if ($user->role === 'admin')
-                <div id="manage-users" class="glass-card rounded-2xl p-5 border border-rose-500/30 bg-rose-950/20 space-y-3">
+            <!-- Modul 6: Admin Merchant (/admin) -->
+            @if ($user->isAdmin())
+                <div id="manage-users" class="glass-card rounded-2xl p-5 border border-purple-500/30 bg-purple-950/20 space-y-3">
                     <div class="flex items-center justify-between">
-                        <span class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold">
+                        <span class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold">
                             👥
                         </span>
-                        <span class="text-[10px] code-font text-rose-400">UC-16 (Admin Only)</span>
+                        <span class="text-[10px] code-font text-purple-400">/admin (Admin Merchant)</span>
                     </div>
-                    <h3 class="text-sm font-bold text-white">Manage User (Kelola Pengguna)</h3>
+                    <h3 class="text-sm font-bold text-white">Manajemen User Merchant</h3>
                     <p class="text-xs text-slate-400 leading-relaxed">
-                        Fitur eksklusif administrator untuk memantau, memverifikasi, dan mengelola seluruh akun penjual.
+                        Kelola pengguna yang terdaftar sebagai merchant/penjual beserta produk, transaksi, dan toko mereka.
                     </p>
-                    <div class="pt-2">
-                        <span class="text-[11px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30">Hak Akses Super Admin</span>
+                    <div class="pt-2 flex items-center justify-between">
+                        <a href="{{ route('admin.index') }}" class="text-[11px] px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold transition">
+                            Buka Menu Admin &rarr;
+                        </a>
+                    </div>
+                </div>
+            @endif
+
+            <!-- Modul 7: Admin Root (/admin-root) -->
+            @if ($user->isAdminRoot())
+                <div id="manage-admin-root" class="glass-card rounded-2xl p-5 border border-amber-500/30 bg-amber-950/20 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
+                            🛡️
+                        </span>
+                        <span class="text-[10px] code-font text-amber-400">/admin-root (Super Root)</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Admin Root &amp; Manajemen Admin</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Akses penuh ke seluruh menu sistem, pembuatan &amp; manajemen akun Admin, serta pengelolaan seluruh user merchant.
+                    </p>
+                    <div class="pt-2 flex items-center justify-between">
+                        <a href="{{ route('admin.root.index') }}" class="text-[11px] px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold transition">
+                            Buka Admin Root &rarr;
+                        </a>
                     </div>
                 </div>
             @endif
@@ -303,7 +326,7 @@
                             <td class="py-3 px-3 text-indigo-300">&#64;{{ $u->username }}</td>
                             <td class="py-3 px-3 text-slate-300 font-sans">{{ $u->email }}</td>
                             <td class="py-3 px-3">
-                                <span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold {{ $u->role === 'admin' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-slate-800 text-slate-300' }}">
+                                <span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold {{ $u->role === 'admin_root' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : ($u->role === 'admin' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-slate-800 text-slate-300') }}">
                                     {{ $u->role }}
                                 </span>
                             </td>

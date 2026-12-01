@@ -110,6 +110,21 @@ class User extends Authenticatable
         return $this;
     }
 
+    public function isAdminRoot(): bool
+    {
+        return $this->role === 'admin_root';
+    }
+
+    public function isAdmin(): bool
+    {
+        return in_array($this->role, ['admin', 'admin_root'], true);
+    }
+
+    public function isMerchant(): bool
+    {
+        return $this->role === 'user';
+    }
+
     /**
      * Dapatkan wallet user atau buat otomatis jika belum ada.
      */
