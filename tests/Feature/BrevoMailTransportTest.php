@@ -21,8 +21,10 @@ class BrevoMailTransportTest extends TestCase
     {
         config([
             'services.brevo.key' => 'xkeysib-test-api-key-12345',
-            'mail.from.address' => 'noreply@posmarket.id',
-            'mail.from.name' => 'POS Market',
+            'services.brevo.sender_email' => 'noreply@dsndc.id',
+            'services.brevo.sender_name' => 'Digital Desa Nusantara',
+            'mail.from.address' => 'noreply@dsndc.id',
+            'mail.from.name' => 'Digital Desa Nusantara',
         ]);
 
         Http::fake([
@@ -72,7 +74,8 @@ class BrevoMailTransportTest extends TestCase
         Http::assertSent(function ($request) {
             return $request->url() === 'https://api.brevo.com/v3/smtp/email'
                 && $request->hasHeader('api-key', 'xkeysib-test-api-key-12345')
-                && $request['sender']['email'] === 'noreply@posmarket.id'
+                && $request['sender']['email'] === 'noreply@dsndc.id'
+                && $request['sender']['name'] === 'Digital Desa Nusantara'
                 && $request['to'][0]['email'] === 'pembeli@gmail.com'
                 && str_contains($request['subject'], 'INV-20261125-0001-BRV')
                 && !empty($request['htmlContent']);

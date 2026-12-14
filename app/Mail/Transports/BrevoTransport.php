@@ -29,10 +29,14 @@ class BrevoTransport extends AbstractTransport
 
         $fromAddresses = $email->getFrom();
         $senderAddress = $fromAddresses[0] ?? null;
+        $rawFromEmail = $senderAddress?->getAddress();
+
+        $defaultSenderEmail = config('services.brevo.sender_email') ?: config('mail.from.address', 'hello@example.com');
+        $defaultSenderName = config('services.brevo.sender_name') ?: config('mail.from.name', config('app.name', 'POS Market'));
 
         $sender = [
-            'email' => $senderAddress?->getAddress() ?: config('mail.from.address', 'hello@example.com'),
-            'name' => $senderAddress?->getName() ?: config('mail.from.name', config('app.name', 'POS Market')),
+            'email' => (!empty($rawFromEmail) && $rawFromEmail !== 'hello@example.com') ? $rawFromEmail : $defaultSenderEmail,
+            'name' => $senderAddress?->getName() ?: $defaultSenderName,
         ];
 
         $payload = [
