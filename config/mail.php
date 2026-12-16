@@ -14,7 +14,9 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', env('BREVO_API_KEY') ? 'brevo' : 'log'),
+    'default' => env('MAIL_MAILER') === 'array'
+        ? 'array'
+        : (env('BREVO_API_KEY') ? 'brevo' : env('MAIL_MAILER', 'log')),
 
     /*
     |--------------------------------------------------------------------------
@@ -115,8 +117,8 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', env('BREVO_SENDER_EMAIL', 'hello@example.com')),
-        'name' => env('MAIL_FROM_NAME', env('BREVO_SENDER_NAME', env('APP_NAME', 'Laravel'))),
+        'address' => env('BREVO_SENDER_EMAIL') ?: env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+        'name' => env('BREVO_SENDER_NAME') ?: env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
 ];
